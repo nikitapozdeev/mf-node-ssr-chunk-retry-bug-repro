@@ -1,0 +1,13 @@
+{
+  "name": "node-federation-chunk-retry-repro",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "repro": "node repro.cjs"
+  },
+  "dependencies": {
+    "@module-federation/node": "2.7.54",
+    "@module-federation/runtime": "2.9.4",
+    "webpack": "5.99.9"
+  }
+}

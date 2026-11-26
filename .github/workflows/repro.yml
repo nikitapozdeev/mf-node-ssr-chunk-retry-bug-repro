@@ -1,0 +1,39 @@
+name: Reproduce SSR chunk retry
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.13.1'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Confirm that the retry reuses the failed request
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/repro.log"
+          status=0
+          node repro.cjs > "$log" 2>&1 || status=$?
+          cat "$log"
+          test "$status" -eq 1
+          grep -Fxq 'First load: ECONNRESET' "$log"
+          grep -Fxq 'Retry: ECONNRESET' "$log"
+          grep -Fxq 'Total chunk requests: 1' "$log"
+          grep -Fq 'AssertionError [ERR_ASSERTION]: The retry should issue a new GET for the chunk' "$log"
+          {
+            printf '%s\n' '### Reproduced on Node.js 22.13.1' '' '```text'
+            grep -E '^(GET |First load: |Retry: |Total chunk requests: )' "$log"
+            printf '%s\n' '```'
+          } >> "$GITHUB_STEP_SUMMARY"
