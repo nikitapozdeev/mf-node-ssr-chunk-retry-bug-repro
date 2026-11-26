@@ -12,12 +12,14 @@ async function main() {
   const output = path.join(fixture, 'dist');
   const files = new Map();
   const chunkRequests = [];
+
   const server = http.createServer((req, res) => {
     const file = files.get(req.url);
     if (!file) {
       res.writeHead(404).end();
       return;
     }
+    
     if (req.url !== '/remoteEntry.js') {
       chunkRequests.push(req.url);
       console.log(`GET ${req.url} (#${chunkRequests.length})`);
@@ -28,6 +30,7 @@ async function main() {
         return;
       }
     }
+
     res.end(file);
   });
 
@@ -53,6 +56,7 @@ async function main() {
         exposes: { './value': './value.cjs' },
       })],
     });
+
     try {
       const stats = await new Promise((resolve, reject) => {
         compiler.run((error, stats) => error ? reject(error) : resolve(stats));
@@ -61,6 +65,7 @@ async function main() {
     } finally {
       await new Promise((resolve, reject) => compiler.close(error => error ? reject(error) : resolve()));
     }
+
     for (const file of fs.readdirSync(output)) {
       files.set('/' + file, fs.readFileSync(path.join(output, file)));
     }
@@ -71,6 +76,7 @@ async function main() {
       console.log('First load:', error.code ?? error.message);
       return error.code === 'ECONNRESET';
     });
+
     assert.equal(chunkRequests.length, 1, 'The first load should hit the HTTP server once');
 
     let value;
@@ -80,6 +86,7 @@ async function main() {
     } catch (error) {
       console.log('Retry:', error.code ?? error.message);
     }
+
     console.log('Total chunk requests:', chunkRequests.length);
     assert.equal(chunkRequests.length, 2, 'The retry should issue a new GET for the chunk');
     assert.equal(chunkRequests[1], chunkRequests[0], 'The retry should request the same URL');
@@ -97,6 +104,7 @@ const watchdog = setTimeout(() => {
   console.error('Reproduction timed out');
   process.exit(1);
 }, 15_000);
+
 main().catch(error => {
   console.error(error);
   process.exitCode = 1;
